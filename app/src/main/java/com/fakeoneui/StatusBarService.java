@@ -37,8 +37,8 @@ public class StatusBarService extends AccessibilityService {
             PixelFormat.TRANSLUCENT);
         lp.gravity = android.view.Gravity.TOP;
         lp.layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS;
-        bar.setBackgroundStrip(wallpaperStrip(h * 2));
         wm.addView(bar, lp);
+        hnd.post(sampler);
         registerReceiver(screenOff, new IntentFilter(Intent.ACTION_SCREEN_OFF));
     }
 
@@ -47,21 +47,37 @@ public class StatusBarService extends AccessibilityService {
         return id > 0 ? getResources().getDimensionPixelSize(id) : (int) (28 * getResources().getDisplayMetrics().density);
     }
 
-    /** Bande du haut du fond d'écran réel, pour que la barre garde son fond. Noir si illisible. */
-    private Bitmap wallpaperStrip(int h) {
-        try {
-            android.util.DisplayMetrics dm = getResources().getDisplayMetrics();
-            Drawable d = WallpaperManager.getInstance(this).getDrawable();
-            if (d == null) return null;
-            float dw = d.getIntrinsicWidth(), dh = d.getIntrinsicHeight();
-            float s = Math.max(dm.widthPixels / dw, dm.heightPixels / dh);
-            Bitmap b = Bitmap.createBitmap(dm.widthPixels, h, Bitmap.Config.ARGB_8888);
-            Canvas c = new Canvas(b);
-            c.translate((dm.widthPixels - dw * s) / 2f, (dm.heightPixels - dh * s) / 2f);
-            d.setBounds(0, 0, (int) (dw * s), (int) (dh * s));
-            d.draw(c);
-            return b;
-        } catch (Throwable t) { return null; }
+    private final android.os.Handler hnd = new android.os.Handler(android.os.Looper.getMainLooper());
+    private final Runnable sampler = new Runnable() {
+        @Override public void run() { sample(); hnd.postDelayed(this, 1200); }
+    };
+
+    /** Reprend la couleur réelle autour des zones masquées pour que la fausse barre se fonde dans l'écran. */
+    private void sample() {
+        if (android.os.Build.VERSION.SDK_INT < 30 || bar == null) return;
+        takeScreenshot(android.view.Display.DEFAULT_DISPLAY, getMainExecutor(), new TakeScreenshotCallback() {
+            @Override public void onSuccess(ScreenshotResult r) {
+                try {
+                    Bitmap hw = Bitmap.wrapHardwareBuffer(r.getHardwareBuffer(), r.getColorSpace());
+                    Bitmap b = hw.copy(Bitmap.Config.ARGB_8888, false);
+                    r.getHardwareBuffer().close();
+                    float d = getResources().getDisplayMetrics().density;
+                    int W = b.getWidth(), sbh = statusBarHeight();
+                    int right, left;
+                    if (expanded) {
+                        int y = Math.max(1, (int) (0.7f * sbh) - 3);
+                        right = b.getPixel(W - (int) (66 * d), y);
+                        left = b.getPixel((int) (50 * d), y);
+                    } else {
+                        right = b.getPixel(W - (int) (140 * d), 1);
+                        left = right;
+                    }
+                    bar.setColors(right | 0xFF000000, left | 0xFF000000);
+                    b.recycle(); hw.recycle();
+                } catch (Throwable ignored) {}
+            }
+            @Override public void onFailure(int code) {}
+        });
     }
 
     @Override public void onAccessibilityEvent(AccessibilityEvent e) {
@@ -90,6 +106,7 @@ public class StatusBarService extends AccessibilityService {
     @Override public void onInterrupt() {}
 
     @Override public boolean onUnbind(Intent i) {
+        hnd.removeCallbacksAndMessages(null);
         try { unregisterReceiver(screenOff); if (bar != null) wm.removeView(bar); } catch (Throwable ignored) {}
         return super.onUnbind(i);
     }

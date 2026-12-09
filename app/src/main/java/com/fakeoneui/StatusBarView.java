@@ -27,7 +27,11 @@ public class StatusBarView extends View {
     private final Skin skin;
     private int mode, barH;
     private int arrows; // bit0 = descendante, bit1 = montante
-    private Bitmap bg;
+    private int colR = Color.BLACK, colL = Color.BLACK;
+    private ConnectivityManager.NetworkCallback netCb;
+    private final android.content.BroadcastReceiver rx = new android.content.BroadcastReceiver() {
+        @Override public void onReceive(Context c, Intent i) { refreshState(); }
+    };
     private final Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Handler h = new Handler(Looper.getMainLooper());
     private final Random rnd = new Random();
@@ -43,27 +47,28 @@ public class StatusBarView extends View {
             h.postDelayed(this, 300 + rnd.nextInt(1200));
         }
     };
-    private final Runnable stateTick = new Runnable() {
-        @Override public void run() {
-            Context c = getContext();
-            Intent i = c.registerReceiver(null, new IntentFilter(Intent.ACTION_BATTERY_CHANGED));
-            if (i != null) {
-                int l = i.getIntExtra(BatteryManager.EXTRA_LEVEL, 100), s = i.getIntExtra(BatteryManager.EXTRA_SCALE, 100);
-                battery = Math.round(100f * l / Math.max(1, s));
-                int st = i.getIntExtra(BatteryManager.EXTRA_STATUS, 0);
-                charging = st == BatteryManager.BATTERY_STATUS_CHARGING || st == BatteryManager.BATTERY_STATUS_FULL;
-            }
-            AudioManager am = (AudioManager) c.getSystemService(Context.AUDIO_SERVICE);
-            silent = am != null && am.getRingerMode() != AudioManager.RINGER_MODE_NORMAL;
-            try {
-                ConnectivityManager cm = (ConnectivityManager) c.getSystemService(Context.CONNECTIVITY_SERVICE);
-                NetworkCapabilities nc = cm.getNetworkCapabilities(cm.getActiveNetwork());
-                wifi = nc != null && nc.hasTransport(NetworkCapabilities.TRANSPORT_WIFI);
-            } catch (Throwable t) { wifi = false; }
-            invalidate();
-            h.postDelayed(this, 3000);
+    private void refreshState() {
+        Context c = getContext();
+        Intent i = c.registerReceiver(null, new IntentFilter(Intent.ACTION_BATTERY_CHANGED));
+        if (i != null) {
+            int l = i.getIntExtra(BatteryManager.EXTRA_LEVEL, 100), s = i.getIntExtra(BatteryManager.EXTRA_SCALE, 100);
+            battery = Math.round(100f * l / Math.max(1, s));
+            int st = i.getIntExtra(BatteryManager.EXTRA_STATUS, 0);
+            charging = st == BatteryManager.BATTERY_STATUS_CHARGING || st == BatteryManager.BATTERY_STATUS_FULL;
         }
-    };
+        AudioManager am = (AudioManager) c.getSystemService(Context.AUDIO_SERVICE);
+        silent = am != null && am.getRingerMode() != AudioManager.RINGER_MODE_NORMAL;
+        invalidate();
+    }
+
+    private void watchWifi() {
+        ConnectivityManager cm = (ConnectivityManager) getContext().getSystemService(Context.CONNECTIVITY_SERVICE);
+        netCb = new ConnectivityManager.NetworkCallback() {
+            @Override public void onAvailable(android.net.Network n) { wifi = true; postInvalidate(); }
+            @Override public void onLost(android.net.Network n) { wifi = false; postInvalidate(); }
+        };
+        cm.registerNetworkCallback(new android.net.NetworkRequest.Builder().addTransportType(NetworkCapabilities.TRANSPORT_WIFI).build(), netCb);
+    }
 
     public StatusBarView(Context c, Skin skin) {
         super(c);
@@ -72,25 +77,35 @@ public class StatusBarView extends View {
 
     public void setBarHeight(int h) { barH = h; }
     public void setMode(int m) { mode = m; invalidate(); }
-    public void setBackgroundStrip(Bitmap b) { bg = b; invalidate(); }
+    public void setColors(int right, int left) { colR = right; colL = left; invalidate(); }
 
-    @Override protected void onAttachedToWindow() { super.onAttachedToWindow(); h.post(arrowTick); h.post(stateTick); }
-    @Override protected void onDetachedFromWindow() { super.onDetachedFromWindow(); h.removeCallbacksAndMessages(null); }
+    @Override protected void onAttachedToWindow() { super.onAttachedToWindow(); h.post(arrowTick);
+        IntentFilter f = new IntentFilter(Intent.ACTION_BATTERY_CHANGED);
+        f.addAction(AudioManager.RINGER_MODE_CHANGED_ACTION);
+        getContext().registerReceiver(rx, f);
+        refreshState();
+        try { watchWifi(); } catch (Throwable t) { wifi = false; }
+    }
+    @Override protected void onDetachedFromWindow() { super.onDetachedFromWindow(); h.removeCallbacksAndMessages(null);
+        try { getContext().unregisterReceiver(rx); } catch (Throwable ignored) {}
+        try { if (netCb != null) ((ConnectivityManager) getContext().getSystemService(Context.CONNECTIVITY_SERVICE)).unregisterNetworkCallback(netCb); } catch (Throwable ignored) {}
+    }
 
     private float dp(float v) { return v * getResources().getDisplayMetrics().density; }
-
-    private void fillBg(Canvas c, float l, float t, float r, float b) {
-        c.save();
-        c.clipRect(l, t, r, b);
-        if (bg != null) c.drawBitmap(bg, 0, 0, null); else c.drawColor(Color.BLACK);
-        c.restore();
-    }
 
     @Override protected void onDraw(Canvas c) {
         float w = getWidth(), hh = barH > 0 ? barH : getHeight();
         float cy = mode == EXPANDED ? hh * 1.3f : hh / 2f;
-        if (mode == COLLAPSED) fillBg(c, w - dp(PATCH_DP), 0, w, hh);
-        else if (mode == EXPANDED) { p.setColor(Color.rgb(8, 8, 10)); c.drawRect(0, cy - hh * 0.6f, w, cy + hh * 0.6f, p); }
+        p.setStyle(Paint.Style.FILL);
+        if (mode != LOCK) {
+            p.setColor(colR);
+            if (mode == COLLAPSED) c.drawRect(w - dp(PATCH_DP), 0, w, hh, p);
+            else {
+                c.drawRect(w - dp(PATCH_DP), cy - hh * 0.6f, w, cy + hh * 0.6f, p);
+                p.setColor(colL);
+                c.drawRect(0, cy - hh * 0.6f, dp(104), cy + hh * 0.6f, p);
+            }
+        }
 
         p.setStyle(Paint.Style.FILL);
         p.setColor(Color.WHITE);
