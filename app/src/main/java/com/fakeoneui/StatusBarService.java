@@ -28,15 +28,16 @@ public class StatusBarService extends AccessibilityService {
         wm = (WindowManager) getSystemService(WINDOW_SERVICE);
         bar = new StatusBarView(this, skin);
         int h = statusBarHeight();
+        bar.setBarHeight(h);
         WindowManager.LayoutParams lp = new WindowManager.LayoutParams(
-            WindowManager.LayoutParams.MATCH_PARENT, h,
+            WindowManager.LayoutParams.MATCH_PARENT, h * 2,
             WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
             WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE | WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE
                 | WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN | WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS,
             PixelFormat.TRANSLUCENT);
         lp.gravity = android.view.Gravity.TOP;
         lp.layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS;
-        bar.setBackgroundStrip(wallpaperStrip(h));
+        bar.setBackgroundStrip(wallpaperStrip(h * 2));
         wm.addView(bar, lp);
         registerReceiver(screenOff, new IntentFilter(Intent.ACTION_SCREEN_OFF));
     }
@@ -65,20 +66,25 @@ public class StatusBarService extends AccessibilityService {
 
     @Override public void onAccessibilityEvent(AccessibilityEvent e) {
         if (bar == null || e.getPackageName() == null) return;
-        android.util.Log.d("FOUI", AccessibilityEvent.eventTypeToString(e.getEventType()) + " " + e.getPackageName() + " " + e.getClassName());
-        if (e.getEventType() == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED || e.getEventType() == AccessibilityEvent.TYPE_WINDOWS_CHANGED)
-            for (android.view.accessibility.AccessibilityWindowInfo w : getWindows()) {
-                Rect r = new Rect(); w.getBoundsInScreen(r);
-                android.util.Log.d("FOUI", "WIN type=" + w.getType() + " layer=" + w.getLayer() + " " + r.flattenToString() + " t=" + w.getTitle() + " act=" + w.isActive());
-            }
-        boolean sysui = "com.android.systemui".contentEquals(e.getPackageName());
-        CharSequence cls = e.getClassName() == null ? "" : e.getClassName();
-        boolean panel = cls.toString().contains("Panel") || cls.toString().contains("Shade") || cls.toString().contains("QS");
-        if (e.getEventType() == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) {
-            if (sysui && panel) expanded = true;
-            else if (!sysui) expanded = false;
+        boolean now = shadeOpen();
+        if (now != expanded) {
+            expanded = now;
             bar.setMode(expanded ? StatusBarView.EXPANDED : StatusBarView.COLLAPSED);
         }
+    }
+
+    /** Le panneau déroulé = fenêtre système plein écran (sans titre) active. */
+    private boolean shadeOpen() {
+        android.util.DisplayMetrics dm = getResources().getDisplayMetrics();
+        java.util.List<android.view.accessibility.AccessibilityWindowInfo> ws = getWindows();
+        if (ws == null) return false;
+        for (android.view.accessibility.AccessibilityWindowInfo w : ws) {
+            Rect r = new Rect();
+            w.getBoundsInScreen(r);
+            if (w.getType() == android.view.accessibility.AccessibilityWindowInfo.TYPE_SYSTEM && w.isActive()
+                && r.width() >= dm.widthPixels * 0.9 && r.height() >= dm.heightPixels * 0.9) return true;
+        }
+        return false;
     }
 
     @Override public void onInterrupt() {}

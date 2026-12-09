@@ -25,7 +25,7 @@ public class StatusBarView extends View {
     public static final int COLLAPSED = 0, EXPANDED = 1, LOCK = 2;
     private static final float PATCH_DP = 132;
     private final Skin skin;
-    private int mode;
+    private int mode, barH;
     private int arrows; // bit0 = descendante, bit1 = montante
     private Bitmap bg;
     private final Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
@@ -70,6 +70,7 @@ public class StatusBarView extends View {
         this.skin = skin;
     }
 
+    public void setBarHeight(int h) { barH = h; }
     public void setMode(int m) { mode = m; invalidate(); }
     public void setBackgroundStrip(Bitmap b) { bg = b; invalidate(); }
 
@@ -86,9 +87,10 @@ public class StatusBarView extends View {
     }
 
     @Override protected void onDraw(Canvas c) {
-        float w = getWidth(), hh = getHeight(), cy = hh / 2f;
+        float w = getWidth(), hh = barH > 0 ? barH : getHeight();
+        float cy = mode == EXPANDED ? hh * 1.3f : hh / 2f;
         if (mode == COLLAPSED) fillBg(c, w - dp(PATCH_DP), 0, w, hh);
-        else if (mode == EXPANDED) fillBg(c, 0, 0, w, hh);
+        else if (mode == EXPANDED) { p.setColor(Color.rgb(8, 8, 10)); c.drawRect(0, cy - hh * 0.6f, w, cy + hh * 0.6f, p); }
 
         p.setStyle(Paint.Style.FILL);
         p.setColor(Color.WHITE);
@@ -97,9 +99,9 @@ public class StatusBarView extends View {
         // gauche (panneau / verrouillage) : heure puis SFR
         if (mode != COLLAPSED) {
             p.setTypeface(Typeface.create("sans-serif", Typeface.NORMAL));
-            p.setTextSize(dp(15.5f));
+            p.setTextSize(dp(mode == EXPANDED ? 17 : 15.5f));
             p.setTextAlign(Paint.Align.LEFT);
-            float x = dp(15);
+            float x = dp(mode == EXPANDED ? 22 : 15);
             float ty = cy - (p.ascent() + p.descent()) / 2f;
             if (mode == EXPANDED) {
                 String t = fmt.format(new Date());
