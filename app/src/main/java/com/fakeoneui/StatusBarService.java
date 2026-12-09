@@ -65,6 +65,7 @@ public class StatusBarService extends AccessibilityService {
 
     @Override public void onAccessibilityEvent(AccessibilityEvent e) {
         if (bar == null || e.getPackageName() == null) return;
+        android.util.Log.d("FOUI", AccessibilityEvent.eventTypeToString(e.getEventType()) + " " + e.getPackageName() + " " + e.getClassName());
         boolean sysui = "com.android.systemui".contentEquals(e.getPackageName());
         CharSequence cls = e.getClassName() == null ? "" : e.getClassName();
         boolean panel = cls.toString().contains("Panel") || cls.toString().contains("Shade") || cls.toString().contains("QS");
