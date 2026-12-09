@@ -16,7 +16,7 @@ public class MainActivity extends Activity {
 
         TextView t = new TextView(this);
         t.setTextSize(16);
-        t.setText("Skin actif : Samsung One UI\nOpérateur SFR · 5G · 3 barres\nCode PIN : 1108\n\n"
+        t.setText("Skin actif : Samsung One UI\nOpérateur SFR · 4G · 3 barres\nCode PIN : 1108\n\n"
             + "1) Active « One UI Fake » dans Accessibilité > Applications installées.\n"
             + "2) La fausse barre d'état se superpose à la vraie : fond d'écran, icônes et widgets ne sont pas touchés.");
         l.addView(t);

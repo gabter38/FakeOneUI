@@ -17,6 +17,7 @@ import java.util.Locale;
 
 /** Écran de verrouillage One UI avec code PIN (1108). Le fond d'écran réel est visible derrière. */
 public class LockActivity extends Activity {
+    public static volatile boolean showing;
     private final Skin skin = Skin.samsung();
     private final StringBuilder entry = new StringBuilder();
     private LinearLayout dots;
@@ -36,14 +37,13 @@ public class LockActivity extends Activity {
 
         int id = getResources().getIdentifier("status_bar_height", "dimen", "android");
         int sbh = id > 0 ? getResources().getDimensionPixelSize(id) : dp(28);
-        StatusBarView sb = new StatusBarView(this, skin);
-        sb.setMode(StatusBarView.LOCK);
-        root.addView(sb, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, sbh));
 
         LinearLayout col = new LinearLayout(this);
         col.setOrientation(LinearLayout.VERTICAL);
         col.setGravity(Gravity.CENTER_HORIZONTAL);
-        col.setPadding(dp(30), sbh + dp(36), dp(30), dp(28));
+        int nid = getResources().getIdentifier("navigation_bar_height", "dimen", "android");
+        int nav = nid > 0 ? getResources().getDimensionPixelSize(nid) : dp(48);
+        col.setPadding(dp(30), sbh + dp(36), dp(30), nav + dp(12));
 
         TextView clock = text(new SimpleDateFormat("HH:mm", Locale.FRANCE).format(new Date()), 76, Typeface.create("sans-serif-light", Typeface.NORMAL));
         TextView date = text(new SimpleDateFormat("EEE d MMM", Locale.FRANCE).format(new Date()), 15, Typeface.DEFAULT);
@@ -64,7 +64,8 @@ public class LockActivity extends Activity {
         g.setColumnCount(3);
         String[] keys = {"1", "2", "3", "4", "5", "6", "7", "8", "9", "", "0", "⌫"};
         for (String k : keys) g.addView(key(k));
-        col.addView(g);
+        col.addView(g, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.CENTER_HORIZONTAL));
+        
 
         TextView sos = text("Appel d'urgence", 13, Typeface.DEFAULT);
         sos.setPadding(0, dp(18), 0, 0);
@@ -132,6 +133,9 @@ public class LockActivity extends Activity {
             dots.addView(d, lp);
         }
     }
+
+    @Override protected void onResume() { super.onResume(); showing = true; }
+    @Override protected void onPause() { super.onPause(); showing = false; }
 
     @Override public void onBackPressed() { /* pas de retour sans PIN */ }
 }

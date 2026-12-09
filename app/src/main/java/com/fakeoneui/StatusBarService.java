@@ -87,7 +87,7 @@ public class StatusBarService extends AccessibilityService {
 
     private void updateMode() {
         android.app.KeyguardManager km = (android.app.KeyguardManager) getSystemService(KEYGUARD_SERVICE);
-        int m = km.isKeyguardLocked() ? StatusBarView.KEYGUARD : shadeOpen() ? StatusBarView.EXPANDED : StatusBarView.COLLAPSED;
+        int m = km.isKeyguardLocked() || LockActivity.showing ? StatusBarView.KEYGUARD : shadeOpen() ? StatusBarView.EXPANDED : StatusBarView.COLLAPSED;
         if (m != curMode) { curMode = m; bar.setMode(m); }
     }
 
