@@ -66,6 +66,11 @@ public class StatusBarService extends AccessibilityService {
     @Override public void onAccessibilityEvent(AccessibilityEvent e) {
         if (bar == null || e.getPackageName() == null) return;
         android.util.Log.d("FOUI", AccessibilityEvent.eventTypeToString(e.getEventType()) + " " + e.getPackageName() + " " + e.getClassName());
+        if (e.getEventType() == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED || e.getEventType() == AccessibilityEvent.TYPE_WINDOWS_CHANGED)
+            for (android.view.accessibility.AccessibilityWindowInfo w : getWindows()) {
+                Rect r = new Rect(); w.getBoundsInScreen(r);
+                android.util.Log.d("FOUI", "WIN type=" + w.getType() + " layer=" + w.getLayer() + " " + r.flattenToString() + " t=" + w.getTitle() + " act=" + w.isActive());
+            }
         boolean sysui = "com.android.systemui".contentEquals(e.getPackageName());
         CharSequence cls = e.getClassName() == null ? "" : e.getClassName();
         boolean panel = cls.toString().contains("Panel") || cls.toString().contains("Shade") || cls.toString().contains("QS");
