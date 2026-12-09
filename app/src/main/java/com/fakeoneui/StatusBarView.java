@@ -22,7 +22,7 @@ import java.util.Random;
  * En mode COLLAPSED seule la zone droite est peinte (heure et notifications réelles restent visibles).
  */
 public class StatusBarView extends View {
-    public static final int COLLAPSED = 0, EXPANDED = 1, LOCK = 2;
+    public static final int COLLAPSED = 0, EXPANDED = 1, LOCK = 2, KEYGUARD = 3;
     private static final float PATCH_DP = 132;
     private final Skin skin;
     private int mode, barH;
@@ -100,7 +100,11 @@ public class StatusBarView extends View {
         if (mode != LOCK) {
             p.setColor(colR);
             if (mode == COLLAPSED) c.drawRect(w - dp(PATCH_DP), 0, w, hh, p);
-            else {
+            else if (mode == KEYGUARD) {
+                c.drawRect(w - dp(PATCH_DP), 0, w, hh, p);
+                p.setColor(colL);
+                c.drawRect(0, 0, w - dp(PATCH_DP), hh, p);
+            } else {
                 c.drawRect(w - dp(PATCH_DP), cy - hh * 0.6f, w, cy + hh * 0.6f, p);
                 p.setColor(colL);
                 c.drawRect(0, cy - hh * 0.6f, dp(104), cy + hh * 0.6f, p);
@@ -116,7 +120,7 @@ public class StatusBarView extends View {
             p.setTypeface(Typeface.create("sans-serif", Typeface.NORMAL));
             p.setTextSize(dp(mode == EXPANDED ? 17 : 15.5f));
             p.setTextAlign(Paint.Align.LEFT);
-            float x = dp(mode == EXPANDED ? 22 : 15);
+            float x = dp(mode == EXPANDED ? 22 : mode == KEYGUARD ? 23 : 15);
             float ty = cy - (p.ascent() + p.descent()) / 2f;
             if (mode == EXPANDED) {
                 String t = fmt.format(new Date());

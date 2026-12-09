@@ -12,7 +12,7 @@ import android.view.accessibility.AccessibilityEvent;
 public class StatusBarService extends AccessibilityService {
     private WindowManager wm;
     private StatusBarView bar;
-    private boolean expanded;
+    private int curMode = StatusBarView.COLLAPSED;
     private final Skin skin = Skin.samsung();
 
     private final BroadcastReceiver screenOff = new BroadcastReceiver() {
@@ -49,7 +49,7 @@ public class StatusBarService extends AccessibilityService {
 
     private final android.os.Handler hnd = new android.os.Handler(android.os.Looper.getMainLooper());
     private final Runnable sampler = new Runnable() {
-        @Override public void run() { sample(); hnd.postDelayed(this, 1200); }
+        @Override public void run() { updateMode(); sample(); hnd.postDelayed(this, 1200); }
     };
 
     /** Reprend la couleur réelle autour des zones masquées pour que la fausse barre se fonde dans l'écran. */
@@ -64,13 +64,13 @@ public class StatusBarService extends AccessibilityService {
                     float d = getResources().getDisplayMetrics().density;
                     int W = b.getWidth(), sbh = statusBarHeight();
                     int right, left;
-                    if (expanded) {
+                    if (curMode == StatusBarView.EXPANDED) {
                         int y = Math.max(1, (int) (0.7f * sbh) - 3);
                         right = b.getPixel(W - (int) (66 * d), y);
                         left = b.getPixel((int) (50 * d), y);
                     } else {
                         right = b.getPixel(W - (int) (140 * d), 1);
-                        left = right;
+                        left = curMode == StatusBarView.KEYGUARD ? b.getPixel((int) (60 * d), 1) : right;
                     }
                     bar.setColors(right | 0xFF000000, left | 0xFF000000);
                     b.recycle(); hw.recycle();
@@ -82,11 +82,13 @@ public class StatusBarService extends AccessibilityService {
 
     @Override public void onAccessibilityEvent(AccessibilityEvent e) {
         if (bar == null || e.getPackageName() == null) return;
-        boolean now = shadeOpen();
-        if (now != expanded) {
-            expanded = now;
-            bar.setMode(expanded ? StatusBarView.EXPANDED : StatusBarView.COLLAPSED);
-        }
+        updateMode();
+    }
+
+    private void updateMode() {
+        android.app.KeyguardManager km = (android.app.KeyguardManager) getSystemService(KEYGUARD_SERVICE);
+        int m = km.isKeyguardLocked() ? StatusBarView.KEYGUARD : shadeOpen() ? StatusBarView.EXPANDED : StatusBarView.COLLAPSED;
+        if (m != curMode) { curMode = m; bar.setMode(m); }
     }
 
     /** Le panneau déroulé = fenêtre système plein écran (sans titre) active. */
