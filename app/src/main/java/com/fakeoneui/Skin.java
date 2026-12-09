@@ -4,7 +4,7 @@ package com.fakeoneui;
 public class Skin {
     public String name, carrier;
     public int signalBars = 3, signalMax = 4;
-    public String network = "5G";
+    public String network = "4G";
     public String pin = "1108";
 
     public static Skin samsung() {
