@@ -1,0 +1,3 @@
+<resources>
+    <string name="service_desc">Dessine une fausse barre d\'état (SFR, 5G, réseau) par-dessus la vraie. Ne lit aucun contenu.</string>
+</resources>
