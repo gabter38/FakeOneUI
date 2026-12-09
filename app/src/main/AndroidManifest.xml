@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE"/>
+    <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS"/>
     <application android:label="One UI Fake" android:icon="@mipmap/ic_launcher" android:allowBackup="false">
         <activity android:name=".MainActivity" android:exported="true">
             <intent-filter>
@@ -8,10 +9,6 @@
                 <category android:name="android.intent.category.LAUNCHER"/>
             </intent-filter>
         </activity>
-        <activity android:name=".LockActivity" android:exported="false"
-            android:theme="@style/LockTheme" android:showWhenLocked="true" android:turnScreenOn="true"
-            android:launchMode="singleTask" android:excludeFromRecents="true"
-            android:screenOrientation="portrait"/>
         <service android:name=".StatusBarService" android:exported="true"
             android:label="One UI Fake"
             android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE">

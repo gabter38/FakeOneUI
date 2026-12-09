@@ -15,15 +15,6 @@ public class StatusBarService extends AccessibilityService {
     private int curMode = StatusBarView.COLLAPSED;
     private final Skin skin = Skin.samsung();
 
-    private final BroadcastReceiver screenOff = new BroadcastReceiver() {
-        @Override public void onReceive(Context c, Intent i) {
-            if (getSharedPreferences("cfg", MODE_PRIVATE).getBoolean("lock_on_off", true)) {
-                Intent l = new Intent(c, LockActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-                startActivity(l);
-            }
-        }
-    };
-
     @Override protected void onServiceConnected() {
         wm = (WindowManager) getSystemService(WINDOW_SERVICE);
         bar = new StatusBarView(this, skin);
@@ -39,7 +30,6 @@ public class StatusBarService extends AccessibilityService {
         lp.layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS;
         wm.addView(bar, lp);
         hnd.post(sampler);
-        registerReceiver(screenOff, new IntentFilter(Intent.ACTION_SCREEN_OFF));
     }
 
     private int statusBarHeight() {
@@ -87,7 +77,7 @@ public class StatusBarService extends AccessibilityService {
 
     private void updateMode() {
         android.app.KeyguardManager km = (android.app.KeyguardManager) getSystemService(KEYGUARD_SERVICE);
-        int m = km.isKeyguardLocked() || LockActivity.showing ? StatusBarView.KEYGUARD : shadeOpen() ? StatusBarView.EXPANDED : StatusBarView.COLLAPSED;
+        int m = km.isKeyguardLocked() ? StatusBarView.KEYGUARD : shadeOpen() ? StatusBarView.EXPANDED : StatusBarView.COLLAPSED;
         if (m != curMode) { curMode = m; bar.setMode(m); }
     }
 
@@ -109,7 +99,7 @@ public class StatusBarService extends AccessibilityService {
 
     @Override public boolean onUnbind(Intent i) {
         hnd.removeCallbacksAndMessages(null);
-        try { unregisterReceiver(screenOff); if (bar != null) wm.removeView(bar); } catch (Throwable ignored) {}
+        try { if (bar != null) wm.removeView(bar); } catch (Throwable ignored) {}
         return super.onUnbind(i);
     }
 }
